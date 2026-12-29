@@ -9,8 +9,6 @@ on:
   push:
     paths:
       - '.github/workflows/collect.yml'
-  schedule:
-    - cron: '11,26,41,56 * * * *'
 permissions:
   contents: write
   pages: write
