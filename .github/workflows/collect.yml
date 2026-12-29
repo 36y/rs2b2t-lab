@@ -1,6 +1,11 @@
 name: Collect and deploy OG
 on:
   workflow_dispatch:
+    inputs:
+      import_history:
+        description: Import original historical archive
+        type: boolean
+        default: false
   push:
     paths:
       - '.github/workflows/collect.yml'
@@ -36,9 +41,11 @@ jobs:
           if [ -d api-data ]; then cp api-data/api-*.json private-source/data/; fi
       - name: Collect
         working-directory: private-source
-        run: bun run collect
+        run: |
+          bun run collect
+          python -c 'import json,datetime; print(json.dumps(dict(checkedAt=datetime.datetime.now(datetime.timezone.utc).isoformat())))' > data/api-poll.json
       - name: Import historical baseline once
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.import_history == true
         continue-on-error: true
         working-directory: private-source
         env:
@@ -57,6 +64,7 @@ jobs:
           bun run build
           mkdir -p dist/data
           cp data/api-latest.json dist/data/latest.json
+          cp data/api-poll.json dist/data/poll.json
           python - <<'PY'
           import json,pathlib
           h=json.loads(pathlib.Path('data/api-history.json').read_text())
@@ -118,10 +126,10 @@ jobs:
           test -s private-source/dist/data/latest.json
           test -s private-source/dist/data/records.json
           if find private-source/dist -type l -print -quit | grep -q .; then exit 1; fi
-          if find private-source/dist -type f ! -path 'private-source/dist/index.html' ! -path 'private-source/dist/.nojekyll' ! -path 'private-source/dist/assets/*' ! -path 'private-source/dist/data/latest.json' ! -path 'private-source/dist/data/training.json' ! -path 'private-source/dist/data/records.json' ! -path 'private-source/dist/data/recent.json' ! -path 'private-source/dist/data/profiles/*.json' -print -quit | grep -q .; then exit 1; fi
+          if find private-source/dist -type f ! -path 'private-source/dist/index.html' ! -path 'private-source/dist/.nojekyll' ! -path 'private-source/dist/assets/*' ! -path 'private-source/dist/data/latest.json' ! -path 'private-source/dist/data/poll.json' ! -path 'private-source/dist/data/training.json' ! -path 'private-source/dist/data/records.json' ! -path 'private-source/dist/data/recent.json' ! -path 'private-source/dist/data/profiles/*.json' -print -quit | grep -q .; then exit 1; fi
           if find private-source/dist -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' -o -name '.env*' \) -print -quit | grep -q .; then exit 1; fi
           mkdir -p api-data
-          cp private-source/data/api-{latest,history,skills,etag}.json api-data/
+          cp private-source/data/api-{latest,history,skills,etag,poll}.json api-data/
           rsync -a --delete private-source/dist/assets/ assets/
           mkdir -p data
           rsync -a --delete private-source/dist/data/ data/
