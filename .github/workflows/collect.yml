@@ -16,7 +16,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     environment:
       name: github-pages
     steps:
@@ -37,6 +37,16 @@ jobs:
       - name: Collect
         working-directory: private-source
         run: bun run collect
+      - name: Import historical baseline once
+        working-directory: private-source
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+        run: |
+          if ! grep -q '"historicalImport":"og-history-2026-12-29"' data/api-history.json; then
+            gh release download og-history-2026-12-29 --repo 36y/rs2b2t-lab-source --pattern rs2b2t-og-history-2026-12-29.zip --dir "$RUNNER_TEMP"
+            (cd "$RUNNER_TEMP" && echo '583750b3609dc683f6ac554e5e51a8c80e4345d6f1fcde7598202f84ba563c3a  rs2b2t-og-history-2026-12-29.zip' | sha256sum -c -)
+            python scripts/import-history.py "$RUNNER_TEMP/rs2b2t-og-history-2026-12-29.zip"
+          fi
       - name: Build and test
         working-directory: private-source
         run: |
