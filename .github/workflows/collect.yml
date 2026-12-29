@@ -69,7 +69,7 @@ jobs:
           names='attack strength ranged magic defence hitpoints prayer agility herblore thieving crafting fletching mining smithing fishing cooking firemaking woodcutting'.split()
           def sprite(path):
               im=Image.open(path).convert('RGBA')
-              im.putdata([(r,g,b,0 if (r,g,b)==(255,0,255) else a) for r,g,b,a in im.getdata()])
+              im.putdata([(r,g,b,0 if r>=220 and b>=220 and g<=50 else a) for r,g,b,a in im.getdata()])
               return im
           im=sprite('/tmp/staticons.png')
           w,h=im.size
@@ -79,6 +79,14 @@ jobs:
               im.crop((x,y,x+25,y+25)).save('public/assets/skills/'+n+'.png')
           im=sprite('/tmp/staticons2.png')
           im.crop((0,0,25,25)).save('public/assets/skills/runecraft.png')
+          PY
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          im=Image.new('RGBA',(25,25))
+          d=ImageDraw.Draw(im)
+          for x,y,c in [(3,13,'#b94d40'),(10,8,'#55a94d'),(17,3,'#568fce')]:
+              d.rectangle((x,y,x+4,21),fill=c,outline='#17202b')
+          im.save('public/assets/skills/overall.png')
           PY
           bun run build
           mkdir -p dist/data
