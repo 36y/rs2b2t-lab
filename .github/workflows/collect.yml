@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/collect.yml'
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '11,26,41,56 * * * *'
 permissions:
   contents: write
   pages: write
@@ -38,6 +38,8 @@ jobs:
         working-directory: private-source
         run: bun run collect
       - name: Import historical baseline once
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
         working-directory: private-source
         env:
           GH_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
