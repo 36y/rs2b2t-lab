@@ -67,13 +67,17 @@ jobs:
           from PIL import Image
           from pathlib import Path
           names='attack strength ranged magic defence hitpoints prayer agility herblore thieving crafting fletching mining smithing fishing cooking firemaking woodcutting'.split()
-          im=Image.open('/tmp/staticons.png').convert('RGBA')
+          def sprite(path):
+              im=Image.open(path).convert('RGBA')
+              im.putdata([(r,g,b,0 if (r,g,b)==(255,0,255) else a) for r,g,b,a in im.getdata()])
+              return im
+          im=sprite('/tmp/staticons.png')
           w,h=im.size
           assert w%25==0 and h%25==0 and (w//25)*(h//25)>=18, im.size
           for i,n in enumerate(names):
               x=i%(w//25)*25; y=i//(w//25)*25
               im.crop((x,y,x+25,y+25)).save('public/assets/skills/'+n+'.png')
-          im=Image.open('/tmp/staticons2.png').convert('RGBA')
+          im=sprite('/tmp/staticons2.png')
           im.crop((0,0,25,25)).save('public/assets/skills/runecraft.png')
           PY
           bun run build
