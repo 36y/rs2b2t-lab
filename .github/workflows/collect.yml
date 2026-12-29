@@ -59,6 +59,7 @@ jobs:
         run: |
           bun install
           bun test
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
           mkdir -p public/assets/skills
           curl -fsSL https://raw.githubusercontent.com/LostCityRS/Content/225/sprites/staticons.png -o /tmp/staticons.png
           curl -fsSL https://raw.githubusercontent.com/LostCityRS/Content/225/sprites/staticons2.png -o /tmp/staticons2.png
