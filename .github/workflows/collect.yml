@@ -1,0 +1,72 @@
+name: Collect and deploy OG
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/collect.yml'
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: og-public-deploy
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/checkout@v4
+        with:
+          repository: 36y/rs2b2t-lab-source
+          token: ${{ secrets.SOURCE_READ_TOKEN }}
+          path: private-source
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Restore API archive
+        run: |
+          mkdir -p private-source/data
+          if [ -d api-data ]; then cp api-data/api-*.json private-source/data/; fi
+      - name: Collect
+        working-directory: private-source
+        run: bun run collect
+      - name: Build and test
+        working-directory: private-source
+        run: |
+          bun install
+          bun test
+          bun run build
+          mkdir -p dist/data
+          cp data/api-latest.json dist/data/latest.json
+          bun -e 'const h=await Bun.file("data/api-history.json").json(); h.players=Object.fromEntries(Object.entries(h.players).filter(([_,e])=>e.present)); await Bun.write("dist/data/history.json",JSON.stringify(h))'
+          touch dist/.nojekyll
+      - name: Publish only approved output
+        run: |
+          test -s private-source/dist/index.html
+          test -s private-source/dist/data/latest.json
+          test -s private-source/dist/data/history.json
+          if find private-source/dist -type l -print -quit | grep -q .; then exit 1; fi
+          if find private-source/dist -type f ! -path 'private-source/dist/index.html' ! -path 'private-source/dist/.nojekyll' ! -path 'private-source/dist/assets/*' ! -path 'private-source/dist/data/latest.json' ! -path 'private-source/dist/data/history.json' -print -quit | grep -q .; then exit 1; fi
+          if find private-source/dist -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' -o -name '.env*' \) -print -quit | grep -q .; then exit 1; fi
+          mkdir -p api-data
+          cp private-source/data/api-{latest,history,skills,etag}.json api-data/
+          rsync -a --delete private-source/dist/assets/ assets/
+          mkdir -p data
+          cp private-source/dist/data/{latest,history}.json data/
+          cp private-source/dist/index.html index.html
+          touch .nojekyll
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- index.html .nojekyll assets data api-data
+          if ! git diff --cached --quiet; then git commit -m 'Publish official OG tracker'; git push; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: private-source/dist
+      - uses: actions/deploy-pages@v4
