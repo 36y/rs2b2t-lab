@@ -57,21 +57,33 @@ jobs:
           bun run build
           mkdir -p dist/data
           cp data/api-latest.json dist/data/latest.json
-          bun -e 'const h=await Bun.file("data/api-history.json").json(); h.players=Object.fromEntries(Object.entries(h.players).filter(([_,e])=>e.present)); await Bun.write("dist/data/history.json",JSON.stringify(h))'
+          python - <<'PY'
+          import json,pathlib
+          h=json.loads(pathlib.Path('data/api-history.json').read_text())
+          out=pathlib.Path('dist/data')
+          def write(p,obj): p.write_text(json.dumps(obj,separators=(',',':')))
+          base={k:v for k,v in h.items() if k!='players'}
+          players={n:e for n,e in h['players'].items() if e['present']}
+          (out/'profiles').mkdir(exist_ok=True)
+          for n,e in players.items():
+              write(out/'profiles'/(n+'.json'),dict(base,players={n:e}))
+          write(out/'records.json',dict(base,players={n:dict(e,frames=[]) for n,e in players.items()}))
+          write(out/'recent.json',dict(base,players={n:dict(e,frames=e['frames'][-8:],records={}) for n,e in players.items()}))
+          PY
           touch dist/.nojekyll
       - name: Publish only approved output
         run: |
           test -s private-source/dist/index.html
           test -s private-source/dist/data/latest.json
-          test -s private-source/dist/data/history.json
+          test -s private-source/dist/data/records.json
           if find private-source/dist -type l -print -quit | grep -q .; then exit 1; fi
-          if find private-source/dist -type f ! -path 'private-source/dist/index.html' ! -path 'private-source/dist/.nojekyll' ! -path 'private-source/dist/assets/*' ! -path 'private-source/dist/data/latest.json' ! -path 'private-source/dist/data/history.json' -print -quit | grep -q .; then exit 1; fi
+          if find private-source/dist -type f ! -path 'private-source/dist/index.html' ! -path 'private-source/dist/.nojekyll' ! -path 'private-source/dist/assets/*' ! -path 'private-source/dist/data/latest.json' ! -path 'private-source/dist/data/records.json' ! -path 'private-source/dist/data/recent.json' ! -path 'private-source/dist/data/profiles/*.json' -print -quit | grep -q .; then exit 1; fi
           if find private-source/dist -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' -o -name '.env*' \) -print -quit | grep -q .; then exit 1; fi
           mkdir -p api-data
           cp private-source/data/api-{latest,history,skills,etag}.json api-data/
           rsync -a --delete private-source/dist/assets/ assets/
           mkdir -p data
-          cp private-source/dist/data/{latest,history}.json data/
+          rsync -a --delete private-source/dist/data/ data/
           cp private-source/dist/index.html index.html
           touch .nojekyll
           git config user.name 'github-actions[bot]'
