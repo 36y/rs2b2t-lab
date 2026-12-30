@@ -198,3 +198,5 @@ jobs:
 # Deploy independent live-data loading fix.
 
 # Redeploy corrected skill sprites with versioned browser URLs.
+
+# Publish EHP palette and provisional evidence display.
