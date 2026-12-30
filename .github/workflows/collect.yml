@@ -54,6 +54,22 @@ jobs:
             (cd "$RUNNER_TEMP" && echo '583750b3609dc683f6ac554e5e51a8c80e4345d6f1fcde7598202f84ba563c3a  rs2b2t-og-history-2026-12-29.zip' | sha256sum -c -)
             python scripts/import-history.py "$RUNNER_TEMP/rs2b2t-og-history-2026-12-29.zip"
           fi
+      - name: Build historical EHP baseline (once)
+        if: success()
+        continue-on-error: true
+        working-directory: private-source
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+        run: |
+          python scripts/test-ehp.py
+          if [ ! -s data/api-ehp-v1.json ]; then
+            archive="$RUNNER_TEMP/rs2b2t-og-history-2026-12-29.zip"
+            if [ ! -s "$archive" ]; then
+              gh release download og-history-2026-12-29 --repo 36y/rs2b2t-lab-source --pattern rs2b2t-og-history-2026-12-29.zip --dir "$RUNNER_TEMP"
+            fi
+            (cd "$RUNNER_TEMP" && echo '583750b3609dc683f6ac554e5e51a8c80e4345d6f1fcde7598202f84ba563c3a  rs2b2t-og-history-2026-12-29.zip' | sha256sum -c -)
+            python scripts/build-ehp.py "$archive"
+          fi
       - name: Build and test
         working-directory: private-source
         run: |
@@ -92,6 +108,7 @@ jobs:
           mkdir -p dist/data
           cp data/api-latest.json dist/data/latest.json
           cp data/api-poll.json dist/data/poll.json
+          if [ -s data/api-ehp-v1.json ]; then cp data/api-ehp-v1.json dist/data/ehp.json; fi
           python - <<'PY'
           import json,pathlib
           h=json.loads(pathlib.Path('data/api-history.json').read_text())
@@ -153,10 +170,11 @@ jobs:
           test -s private-source/dist/data/latest.json
           test -s private-source/dist/data/records.json
           if find private-source/dist -type l -print -quit | grep -q .; then exit 1; fi
-          if find private-source/dist -type f ! -path 'private-source/dist/index.html' ! -path 'private-source/dist/.nojekyll' ! -path 'private-source/dist/assets/*' ! -path 'private-source/dist/data/latest.json' ! -path 'private-source/dist/data/poll.json' ! -path 'private-source/dist/data/training.json' ! -path 'private-source/dist/data/records.json' ! -path 'private-source/dist/data/recent.json' ! -path 'private-source/dist/data/profiles/*.json' -print -quit | grep -q .; then exit 1; fi
+          if find private-source/dist -type f ! -path 'private-source/dist/index.html' ! -path 'private-source/dist/.nojekyll' ! -path 'private-source/dist/assets/*' ! -path 'private-source/dist/data/latest.json' ! -path 'private-source/dist/data/poll.json' ! -path 'private-source/dist/data/training.json' ! -path 'private-source/dist/data/ehp.json' ! -path 'private-source/dist/data/records.json' ! -path 'private-source/dist/data/recent.json' ! -path 'private-source/dist/data/profiles/*.json' -print -quit | grep -q .; then exit 1; fi
           if find private-source/dist -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' -o -name '.env*' \) -print -quit | grep -q .; then exit 1; fi
           mkdir -p api-data
           cp private-source/data/api-{latest,history,skills,etag,poll}.json api-data/
+          if [ -s private-source/data/api-ehp-v1.json ]; then cp private-source/data/api-ehp-v1.json api-data/; fi
           rsync -a --delete private-source/dist/assets/ assets/
           mkdir -p data
           rsync -a --delete private-source/dist/data/ data/
