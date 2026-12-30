@@ -200,3 +200,5 @@ jobs:
 # Redeploy corrected skill sprites with versioned browser URLs.
 
 # Publish EHP palette and provisional evidence display.
+
+# Deploy saved character preferences and expanded competitions.
